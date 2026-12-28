@@ -123,7 +123,7 @@ class AppViewModel(app: Application, private val state: SavedStateHandle) : Andr
         if (state.get<Boolean>("shared") == true || draft != null || importing) return
         if (intent.type?.startsWith("image/") == true) {
             val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-            if (uri != null) return addImage(uri)
+            if (uri != null) return openSharedImage(uri)
         } else {
             val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             if (!text.isNullOrBlank()) return openSharedText(text)
@@ -153,18 +153,35 @@ class AppViewModel(app: Application, private val state: SavedStateHandle) : Andr
         }
     }
 
-    fun addImage(uri: Uri) {
+    /** The file name is kept before copying, so a share read again after process death is recognized. */
+    private fun openSharedImage(uri: Uri) {
+        val name = state.get<String>("key") ?: UUID.randomUUID().toString()
+        state["key"] = name
+        addImage(uri, name)
+    }
+
+    fun addImage(uri: Uri) = addImage(uri, UUID.randomUUID().toString())
+
+    private fun addImage(uri: Uri, name: String) {
         if (draft != null || importing || saving) return
         importing = true
         importJob = viewModelScope.launch {
-            val name = UUID.randomUUID().toString()
+            var copying = false
             try {
                 if (canWrite()) {
-                    importImage(getApplication(), uri, name)
-                    show(Draft(Kind.IMAGE, file = name))
+                    if (dao.countImageFile(name) == 0) {
+                        copying = true
+                        importImage(getApplication(), uri, name)
+                        show(Draft(Kind.IMAGE, file = name))
+                    } else {
+                        show(null) // Already saved.
+                    }
                 }
             } catch (e: CancellationException) {
-                withContext(NonCancellable + Dispatchers.IO) { imageFile(getApplication(), name).delete() }
+                // A file that was not being copied may belong to a saved image.
+                if (copying) {
+                    withContext(NonCancellable + Dispatchers.IO) { imageFile(getApplication(), name).delete() }
+                }
                 throw e
             } catch (e: Exception) {
                 message = "Couldn't add this image. It may be unreadable, over 50 MB, or storage is full."

@@ -92,7 +92,7 @@ fun App(model: AppViewModel, shared: Boolean, finish: () -> Unit) {
             val viewed = model.images.firstOrNull { it.id == model.viewing }
             when {
                 model.failed -> Text(
-                    "Pocket Notes cannot open your data. Nothing was deleted. " +
+                    "Notes cannot open your data. Nothing was deleted. " +
                         "Do not uninstall the app or clear its storage.",
                     Modifier.padding(24.dp),
                 )

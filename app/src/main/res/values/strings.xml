@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Pocket Notes</string>
-    <color name="icon_background">#2E5E4E</color>
+    <string name="app_name">Notes</string>
+    <color name="icon_background">#000000</color>
 </resources>

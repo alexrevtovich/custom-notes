@@ -175,6 +175,29 @@ class FlowTest {
     }
 
     @Test
+    fun imageShareReadAgainIsNotCopiedOrOfferedAfterItWasSaved() {
+        val intent = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, gallery(png()))
+        val interrupted = SavedStateHandle()
+        lateinit var first: AppViewModel
+        val screen = launcher()
+        screen.onActivity { first = AppViewModel(app, interrupted).apply { receive(intent) } }
+        // The name is known before the copy finishes, so an early state snapshot contains it.
+        val name = interrupted.get<String>("key")!!
+        await { first.draft != null }
+        first.save()
+        await { first.draft == null }
+
+        lateinit var again: AppViewModel
+        screen.onActivity {
+            again = AppViewModel(app, SavedStateHandle(mapOf("key" to name))).apply { receive(intent) }
+        }
+        await { !again.importing }
+        assertEquals(null, again.draft)
+        assertEquals(listOf(name), storedImages())
+        assertEquals(1, runBlocking { dao.images().first().size })
+    }
+
+    @Test
     fun sharedUrlBecomesLinkWithSaveDate() {
         val scenario = share("text/plain") { putExtra(Intent.EXTRA_TEXT, "https://example.com/page") }
         waitForText("Description (optional)")
